@@ -7,7 +7,20 @@ export type Device = {
   external_power?: boolean | null; sensor_ok?: boolean | null; uptime_s?: number | null; reset_reason?: string | null;
   free_heap?: number | null; chip_id?: string | null; send_interval_s?: number | null; display_on?: boolean | null;
   lat?: number | null; lon?: number | null; // coordenadas da cidade (firmware 3.3+, migration-v5.sql)
+  charge_state?: ChargeState | null;        // estado de carga (firmware 3.12+, migration-v7.sql)
 };
+
+// Estado de carga informado pelo ESP (bateria + placa UPS ativas); null = desconhecido
+export const CHARGE_STATES = ['battery', 'plugged', 'charging', 'full'] as const;
+export type ChargeState = typeof CHARGE_STATES[number];
+const CHARGE_LABEL: Record<ChargeState, { icon: string; text: string; short: string }> = {
+  charging: { icon: '⚡', text: 'Carregando', short: 'carregando' },
+  full: { icon: '✅', text: 'Carga completa', short: 'carga completa' },
+  plugged: { icon: '🔌', text: 'Na tomada', short: 'na tomada' },
+  battery: { icon: '🔋', text: 'Na bateria', short: 'na bateria' },
+};
+export const chargeInfo = (s?: string | null) =>
+  s && s in CHARGE_LABEL ? { state: s as ChargeState, ...CHARGE_LABEL[s as ChargeState] } : null;
 
 export const wifiPct = (rssi: number) => Math.max(0, Math.min(100, 2 * (rssi + 100)));
 

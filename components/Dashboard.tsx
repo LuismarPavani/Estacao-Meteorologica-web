@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -7,8 +7,10 @@ import AppNav from '@/components/AppNav';
 import PublicBar from '@/components/PublicBar';
 import Battery from '@/components/Battery';
 import IpLink from '@/components/IpLink';
+import Medidor from '@/components/Medidor';
+import Termometro, { corTemp } from '@/components/Termometro';
 import SolLua from '@/components/SolLua';
-import { Device, comfortLabel, dewPoint, formatUptime, heatIndex, isOnline, resetInfo, timeAgo, wifiPct } from '@/lib/format';
+import { Device, chargeInfo, comfortLabel, dewPoint, formatUptime, heatIndex, isOnline, resetInfo, timeAgo, wifiPct } from '@/lib/format';
 
 type Reading = { created_at: string; temperature: number; humidity: number };
 type City = { city_id: number; city_name: string | null };
@@ -243,11 +245,17 @@ export default function Dashboard({ mode }: { mode: 'private' | 'public' }) {
               O sensor de temperatura e umidade parou de ler. Os valores abaixo são da última leitura boa e o histórico não está recebendo dados novos.
             </p>
           )}
+          <section className="tiles mostradores">
+            <div className="tile" style={{ '--tc': t != null && dev.sensor_ok !== false ? corTemp(t) : 'var(--muted)' } as CSSProperties}>
+              <div className="label">Temperatura</div>
+              <Termometro t={t ?? null} ok={dev.sensor_ok !== false} min={st?.min} max={st?.max} quando={dev.last_seen} />
+            </div>
+            <div className="tile" style={{ '--tc': 'var(--hum)' } as CSSProperties}>
+              <div className="label">Umidade</div>
+              <Medidor h={h ?? null} ok={dev.sensor_ok !== false} rotulo={dp !== null ? comfortLabel(dp) : undefined} />
+            </div>
+          </section>
           <section className="panel list">
-            <div className="li"><span className="k">Temperatura</span>
-              <span className="v big" style={{ color: 'var(--temp)' }}>{t != null ? <>{dec(t)}<small> °C</small></> : '--'}</span></div>
-            <div className="li"><span className="k">Umidade</span>
-              <span className="v big" style={{ color: 'var(--hum)' }}>{h != null ? <>{dec(h)}<small> %</small></> : '--'}</span></div>
             <div className="li"><span className="k">Sensação térmica<small>índice de calor</small></span>
               <span className="v">{feel !== null ? `${dec(feel)} °C` : '--'}</span></div>
             <div className="li"><span className="k">Ponto de orvalho<small>{dp !== null ? comfortLabel(dp) : 'sem dados'}</small></span>
@@ -331,7 +339,7 @@ export default function Dashboard({ mode }: { mode: 'private' | 'public' }) {
                   <section className="panel list">
                     <div className="li"><span className="k">Última leitura</span><span className="v">{dev.last_seen ? fmt(dev.last_seen) : '--'}</span></div>
                     <div className="li"><span className="k">Sensor</span><span className="v">{dev.sensor_ok === false ? 'Com falha' : dev.sensor_ok === true ? 'Lendo normalmente' : '--'}</span></div>
-                    <div className="li"><span className="k">Alimentação</span><span className="v">{dev.external_power === true ? 'Energia externa' : dev.external_power === false ? 'Bateria' : 'Sem placa UPS'}</span></div>
+                    <div className="li"><span className="k">Alimentação</span><span className="v">{dev.external_power === true ? 'Energia externa' : dev.external_power === false ? 'Bateria' : 'Sem placa UPS'}{dev.battery_active && chargeInfo(dev.charge_state) ? ` · ${chargeInfo(dev.charge_state)!.short}` : ''}</span></div>
                     <div className="li"><span className="k">Tela do OLED</span><span className="v">{dev.display_on == null ? '--' : dev.display_on ? 'Acesa' : 'Apagada'}</span></div>
                     <div className="li"><span className="k">Memória livre</span><span className="v">{dev.free_heap != null ? `${(dev.free_heap / 1024).toFixed(1).replace('.', ',')} kB` : '--'}</span></div>
                   </section>

@@ -22,6 +22,7 @@ create table devices (
   external_power boolean, sensor_ok boolean, uptime_s integer, reset_reason text,
   free_heap integer, chip_id text, send_interval_s integer, display_on boolean,
   lat real, lon real,                           -- coordenadas da cidade (firmware 3.3+)
+  charge_state text,                            -- estado de carga: battery, plugged, charging, full (firmware 3.12+)
   created_at timestamptz default now()
 );
 

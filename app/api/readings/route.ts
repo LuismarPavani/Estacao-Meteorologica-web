@@ -35,8 +35,11 @@ export async function POST(req: NextRequest) {
   const sensorOk = b.sensor_ok !== false; // campo ausente = ok
 
   // Estado anterior do ESP: serve para detectar eventos (queda de energia, sensor, reinício)
-  const { data: prev } = await supabase.from('devices')
-    .select('name, external_power, sensor_ok, uptime_s').eq('id', id).maybeSingle();
+  // (charge_state só existe depois do migration-v7.sql: sem a coluna, lê sem ela)
+  type Prev = { name: string; external_power: boolean | null; sensor_ok: boolean | null; uptime_s: number | null; charge_state?: string | null };
+  const lerPrev = (cols: string) => supabase.from('devices').select(cols).eq('id', id).maybeSingle<Prev>();
+  let { data: prev, error: ep } = await lerPrev('name, external_power, sensor_ok, uptime_s, charge_state');
+  if (ep && semColuna(ep)) ({ data: prev } = await lerPrev('name, external_power, sensor_ok, uptime_s'));
 
   const now = new Date().toISOString();
   const fields = {
@@ -54,14 +57,23 @@ export async function POST(req: NextRequest) {
   };
 
   // Atualiza o ESP; se o ID ainda não existe, cadastra automaticamente (sem dono, nome e descrição em branco).
-  // Com as coordenadas; se o banco ainda não tem as colunas (migration-v5.sql não rodou), grava sem elas.
-  let comCoord = hasCoord;
-  const upd = async () => supabase.from('devices').update({ ...fields, ...(comCoord ? coords : {}) }).eq('id', id).select('id');
+  // Com as coordenadas e o estado de carga; se o banco ainda não tem as colunas (migration-v5.sql ou
+  // migration-v7.sql não rodou), grava sem elas.
+  let comCoord = hasCoord, comCarga = true;
+  const extras = () => ({ ...(comCoord ? coords : {}), ...(comCarga ? { charge_state: b.charge_state ?? null } : {}) });
+  // Coluna que faltou: tira a citada no erro (ou, sem saber qual, primeiro o estado de carga, depois as coordenadas)
+  const tiraColuna = (e: { code?: string; message?: string }) => {
+    if (!semColuna(e)) return false;
+    if (comCarga && (/charge_state/.test(e.message ?? '') || !comCoord)) { comCarga = false; return true; }
+    if (comCoord) { comCoord = false; return true; }
+    return false;
+  };
+  const upd = async () => supabase.from('devices').update({ ...fields, ...extras() }).eq('id', id).select('id');
   let { data: dev, error: e1 } = await upd();
-  if (e1 && comCoord && semColuna(e1)) { comCoord = false; ({ data: dev, error: e1 } = await upd()); }
+  for (let k = 0; k < 2 && e1 && tiraColuna(e1); k++) ({ data: dev, error: e1 } = await upd());
   if (e1) return NextResponse.json({ error: 'db error' }, { status: 500 });
   if (!dev?.length) {
-    const { error: e3 } = await supabase.from('devices').insert({ id, name: '', description: null, ...fields, ...(comCoord ? coords : {}) });
+    const { error: e3 } = await supabase.from('devices').insert({ id, name: '', description: null, ...fields, ...extras() });
     if (e3) return NextResponse.json({ error: 'db error' }, { status: 500 });
   }
 
@@ -82,6 +94,9 @@ export async function POST(req: NextRequest) {
       events.push({ kind: 'power', recovery: false, text: 'Queda de energia: o ESP passou a funcionar na bateria' });
     if (prev.external_power === false && b.external_power === true)
       events.push({ kind: 'power', recovery: true, text: 'Energia externa restabelecida' });
+    // Firmware 3.12+: aviso de bateria carregada (só na mudança, com um estado anterior conhecido)
+    if (prev.charge_state && prev.charge_state !== 'full' && b.charge_state === 'full')
+      events.push({ kind: 'power', recovery: true, text: `Bateria carregada${b.battery != null ? ` (${b.battery}%)` : ''}` });
     if (prev.sensor_ok !== false && b.sensor_ok === false)
       events.push({ kind: 'sensor', recovery: false, text: 'O sensor de temperatura e umidade parou de ler' });
     if (prev.sensor_ok === false && b.sensor_ok === true)

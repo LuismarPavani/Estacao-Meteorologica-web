@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type * as Leaflet from 'leaflet';
 import AppNav from '@/components/AppNav';
 import PublicBar from '@/components/PublicBar';
-import { Device, batteryInfo, isOnline, timeAgo, wifiPct } from '@/lib/format';
+import { Device, batteryInfo, chargeInfo, isOnline, timeAgo, wifiPct } from '@/lib/format';
 
 // Mapa do tempo: mapa base claro ou escuro (segue o tema), os ESPs com a última leitura e uma camada
 // por vez: radar de chuva (RainViewer, grátis e sem chave) ou as camadas da OpenWeatherMap (só logado,
@@ -126,7 +126,9 @@ export default function Mapa() {
       const bateria = b.kind === 'none' ? null
         : b.pct === null ? b.status
         : `${b.pct}%${b.volts != null ? ` (${b.volts.toFixed(2).replace('.', ',')} V)` : ''}`;
-      const energia = d.external_power === true ? 'energia externa' : d.external_power === false ? 'na bateria' : null;
+      const carga = b.pct !== null ? chargeInfo(d.charge_state) : null;   // firmware 3.12+
+      const energia = carga ? carga.short
+        : d.external_power === true ? 'energia externa' : d.external_power === false ? 'na bateria' : null;
       const online = isOnline(d.last_seen, d.send_interval_s);
       const pop = `<div class="pop">` +
         `<div class="pop-t">${esc(d.name || d.id)}</div>` +

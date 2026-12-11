@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CHARGE_STATES } from './format';
 
 // Corpo do POST /api/readings. Os campos novos são opcionais para um ESP com firmware antigo continuar sendo aceito.
 // Campos desconhecidos são ignorados (protege contra firmwares futuros).
@@ -31,5 +32,9 @@ export const readingSchema = z.object({
   // firmware 3.3+: coordenadas da cidade (null até o ESP conhecê-las)
   lat: z.number().min(-90).max(90).nullable().optional(),
   lon: z.number().min(-180).max(180).nullable().optional(),
+  // firmware 3.12+: estado de carga (null = sem bateria ou placa UPS ativas). Valor desconhecido vira null.
+  charge_state: z.preprocess(
+    v => (typeof v === 'string' && !(CHARGE_STATES as readonly string[]).includes(v) ? null : v),
+    z.enum(CHARGE_STATES).nullable().optional()),
 });
 export type ReadingBody = z.infer<typeof readingSchema>;

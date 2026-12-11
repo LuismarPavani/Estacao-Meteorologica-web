@@ -6,7 +6,7 @@ Painel web para acompanhar uma ou mais estações meteorológicas **ESP8266**: r
 ![Banco](https://img.shields.io/badge/banco-Supabase-3ECF8E)
 ![Hospedagem](https://img.shields.io/badge/hospedagem-Vercel-black)
 ![PWA](https://img.shields.io/badge/PWA-instal%C3%A1vel-5A0FC8)
-![Versão](https://img.shields.io/badge/painel-1.10.0-success)
+![Versão](https://img.shields.io/badge/painel-1.12.1-success)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-lightgrey)
 
 > Este painel é o par do firmware **Estação Meteorológica ESP8266** (veja o README do firmware): o ESP envia 20 campos a cada 15 min e este projeto os recebe, guarda e exibe.
@@ -169,7 +169,7 @@ O navegador e o ESP nunca falam direto com o banco: todo acesso passa pela API, 
 | Situação | O que rodar |
 |---|---|
 | **Banco novo** | `schema.sql` |
-| **Banco de uma versão anterior** | `migration.sql`, `migration-v2.sql`, `migration-v3.sql`, `migration-v4.sql`, `migration-v5.sql` e `migration-v6.sql`, nessa ordem, pulando os que já rodou (todos mantêm os dados) |
+| **Banco de uma versão anterior** | `migration.sql`, `migration-v2.sql`, `migration-v3.sql`, `migration-v4.sql`, `migration-v5.sql`, `migration-v6.sql` e `migration-v7.sql`, nessa ordem, pulando os que já rodou (todos mantêm os dados) |
 
 3. Em **Project Settings → API**, copie a **URL do projeto**. Em **API Keys**, copie a chave secreta (`sb_secret_...`) ou, na aba *Legacy API Keys*, a `service_role`.
 
@@ -299,7 +299,7 @@ O ESP envia uma leitura por `POST` a cada 15 min (e ao clicar em **Enviar dados 
 | Sucesso | HTTP `200` com `{"ok":true}` |
 | Erros | `400` (corpo inválido, com a lista `details`), `401` (chave errada) e `500` (erro no banco) |
 
-**Corpo (JSON), 20 campos**
+**Corpo (JSON), 23 campos**
 
 | # | Campo | Tipo | Obrigatório | Aceita `null` | Validação | Uso no painel |
 |---|---|---|---|---|---|---|
@@ -325,6 +325,9 @@ O ESP envia uma leitura por `POST` a cada 15 min (e ao clicar em **Enviar dados 
 | 20 | `rssi_pct` | inteiro | não | não | 0 a 100 | aceito e ignorado (o painel calcula pelo `rssi`) |
 | 21 | `lat` | número | não | **sim** | -90 a 90 | latitude da cidade (firmware 3.3+) |
 | 22 | `lon` | número | não | **sim** | -180 a 180 | longitude da cidade (firmware 3.3+) |
+| 23 | `charge_state` | texto | não | **sim** | `battery`, `plugged`, `charging` ou `full`; outro valor vira `null` | estado de carga da bateria (firmware 3.12+, `migration-v7.sql`) |
+
+**Estado de carga (firmware 3.12+, `migration-v7.sql`):** com a bateria e a placa UPS ativas, o ESP informa se está **na bateria**, **na tomada**, **carregando** ou com a **carga completa**. O painel mostra o estado no cartão da bateria (com um raio e o nível pulsando enquanto carrega), na linha Alimentação do bloco Dispositivo e no balão do mapa, e envia a notificação "Bateria carregada" quando o estado passa a `full` (vai junto com os avisos de energia, para quem marcou também os avisos de volta ao normal). Sem o `migration-v7.sql`, as leituras continuam sendo aceitas e o estado de carga só não é guardado.
 
 **Cidade por coordenadas (firmware 3.3+, `migration-v5.sql`):** com `lat` e `lon`, o painel consulta o clima e a previsão por latitude/longitude (a consulta por ID é obsoleta na OpenWeatherMap). Se o ESP não mandar `city_id` (cidade escolhida pela busca ou só por coordenadas), a cidade é identificada por um **código interno negativo** calculado das coordenadas (arredondadas a ~1 km), e o seletor de cidade, o histórico e o tempo funcionam do mesmo jeito. Sem o `migration-v5.sql`, as leituras continuam sendo aceitas, mas o tempo das cidades sem ID não aparece.
 
@@ -334,7 +337,7 @@ Só os campos **1 a 3** são obrigatórios; os demais são opcionais, então um 
 1. Confere a `x-device-key` e valida o corpo (erros voltam em `details`, dizendo qual campo está errado).
 2. Atualiza o último estado do ESP; se o `device_id` não existe, **cadastra automaticamente**.
 3. Grava a leitura no histórico, **exceto** se `sensor_ok` for `false` (nesse caso, a última leitura boa é mantida).
-4. Compara com o envio anterior e detecta **eventos**: queda ou volta da energia externa, sensor que parou ou voltou a ler e reinício inesperado (`uptime_s` menor que o anterior com motivo `Exception` ou `Watchdog`).
+4. Compara com o envio anterior e detecta **eventos**: queda ou volta da energia externa, bateria carregada, sensor que parou ou voltou a ler e reinício inesperado (`uptime_s` menor que o anterior com motivo `Exception` ou `Watchdog`).
 5. Responde ao ESP e, depois, verifica os alertas e envia as notificações.
 
 **Exemplo**
@@ -343,7 +346,7 @@ Só os campos **1 a 3** são obrigatórios; os demais são opcionais, então um 
 curl -X POST "https://SEU-APP.vercel.app/api/readings" \
   -H "Content-Type: application/json" \
   -H "x-device-key: SUA_DEVICE_KEY" \
-  -d '{"device_id":"esp8266-sala","temperature":24.5,"humidity":61.3,"city_id":3463011,"city_name":"Franca","ip":"192.168.0.50","rssi":-62,"firmware":"2.9","battery_active":true,"battery":83,"battery_voltage":4.02,"external_power":false,"sensor_ok":true,"uptime_s":86400,"reset_reason":"Power on","free_heap":24120,"chip_id":"A1B2C3","send_interval_s":900,"display_on":true,"rssi_pct":76,"lat":-23.5475,"lon":-46.6361}'
+  -d '{"device_id":"esp8266-sala","temperature":24.5,"humidity":61.3,"city_id":3463011,"city_name":"Franca","ip":"192.168.0.50","rssi":-62,"firmware":"2.9","battery_active":true,"battery":83,"battery_voltage":4.02,"external_power":false,"charge_state":"battery","sensor_ok":true,"uptime_s":86400,"reset_reason":"Power on","free_heap":24120,"chip_id":"A1B2C3","send_interval_s":900,"display_on":true,"rssi_pct":76,"lat":-23.5475,"lon":-46.6361}'
 ```
 
 > O `uptime_s` volta a zero a cada cerca de 49 dias. Se isso coincidir com um último reinício registrado como exceção ou watchdog, o painel pode avisar um reinício inesperado que não existiu (raro).
@@ -516,6 +519,7 @@ estacao-meteorologica-painel/
 ├── migration-v4.sql              # diagnóstico do ESP e eventos de alerta
 ├── migration-v5.sql              # coordenadas da cidade (lat/lon)
 ├── migration-v6.sql              # limite de tentativas de login
+├── migration-v7.sql              # estado de carga da bateria (charge_state)
 ├── .env.example
 └── README.md
 ```
@@ -540,6 +544,9 @@ estacao-meteorologica-painel/
 | **1.9** | **Sol e Lua** no painel e na página pública (fase com desenho, % iluminada, nascer e pôr da Lua e do Sol, próximas Lua cheia e nova). Novo menu **Mapa** (`/mapa`): OpenStreetMap com tema escuro, ESPs com balão (temperatura, umidade e, logado, Wi-Fi e bateria com ícones), **radar de chuva** animado (RainViewer) e, logado, camadas de temperatura, chuva, nuvens, vento e pressão da OpenWeatherMap pelo servidor; `/api/public/devices` envia as coordenadas da cidade |
 | **1.9.1** | **Limite de tentativas de login** (5 erros no mesmo usuário ou 20 no total bloqueiam o IP por 15 min, com o tempo restante na mensagem), guardado na tabela `login_failures` (`migration-v6.sql`); senha do usuário principal comparada em tempo constante |
 | **1.10.0** | Página **Sobre** (`/sobre`, aberta a todos): resumo do projeto, links do GitHub (firmware, painel e perfil) e do painel online, e o **manual** do firmware ou do painel (README lido do GitHub, com 1 h de cache, mostrado com `react-markdown`, `remark-gfm` e `rehype-slug`). Link no menu (Conta → Sobre; no celular em Minha conta) e no topo da página pública |
+| **1.11.0** | **Estado de carga da bateria** (firmware 3.12+, campo `charge_state`, `migration-v7.sql`): na bateria, na tomada, carregando ou carga completa no cartão da bateria (raio e nível pulsando ao carregar), na linha Alimentação e no balão do mapa; notificação "Bateria carregada". Sem a coluna nova, o painel segue gravando as leituras sem o estado |
+| **1.12.0** | **Termômetro e medidor de umidade** no bloco Sensor do ESP (`components/Termometro.tsx` e `Medidor.tsx`, o mesmo desenho das páginas dos ESPs): o termômetro enche de 0 a 50 °C com a cor pela faixa, mostra a mínima e a máxima do período escolhido e a hora da leitura; o medidor de meio círculo vai de 0 a 100 % com as faixas seca, confortável e úmida, o ponteiro e o conforto pelo ponto de orvalho. Os dois animam a cada leitura nova, nos temas claro e escuro, e ficam cinza com o sensor em falha |
+| **1.12.1** | Acabamento dos mostradores (o mesmo dos ESPs): termômetro numa peça só, sem os contornos cruzados entre o tubo e o bulbo, com a escala alinhada ao líquido; números 0, 50 e 100 do medidor fora do arco e mais legíveis |
 
 ---
 
