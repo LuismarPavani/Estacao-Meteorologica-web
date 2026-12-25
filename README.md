@@ -1,5 +1,7 @@
 # 🌦️ Estação Meteorológica Painel
 
+🇧🇷 Português · [🇺🇸 English](README.en.md)
+
 Painel web para acompanhar uma ou mais estações meteorológicas **ESP8266**: recebe as leituras por uma **API REST**, guarda o histórico no **Supabase**, mostra **gráficos**, o **tempo e a previsão** da cidade (OpenWeatherMap), **Sol e Lua**, **mapa do tempo** com radar de chuva, **diagnóstico do dispositivo**, **página pública**, **usuários com permissões**, **tema claro e escuro**, **app instalável (PWA)** e **notificações push** com alertas por ESP. Feito com **Next.js** e hospedado no **Vercel**.
 
 ![Next.js](https://img.shields.io/badge/Next.js-15-black)
@@ -521,7 +523,8 @@ estacao-meteorologica-painel/
 ├── migration-v6.sql              # limite de tentativas de login
 ├── migration-v7.sql              # estado de carga da bateria (charge_state)
 ├── .env.example
-└── README.md
+├── README.md
+└── README.en.md
 ```
 
 ---
@@ -559,7 +562,7 @@ estacao-meteorologica-painel/
 - Criptografia das chaves do OpenWeatherMap no banco.
 - Resumos por hora e limpeza das leituras antigas, para manter o banco pequeno.
 - **Configuração remota** do ESP pela resposta do envio (intervalo e cidade).
-- Notificações por **Telegram** como canal extra, **MQTT / Home Assistant** e tradução do README para inglês.
+- Notificações por **Telegram** como canal extra e **MQTT / Home Assistant**.
 
 ---
 
